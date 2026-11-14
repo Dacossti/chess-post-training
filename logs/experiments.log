@@ -1,0 +1,76 @@
+nohup: ignoring input
+=== 2026-11-13 10:02 6 files, 11400 train games (715688 labelled positions), 600 val games | args={'data': 'runs/sf', 'base': '/home/dacossti/chess-post-training/base_model', 'init': None, 'out': 'runs/rt_soft', 'epochs': 20, 'save_every': 10, 'bs': 32, 'lr': 0.0003, 'lam_ce': 1.0, 'target': 'soft', 'skip_base_eval': True, 'lam_legal': 1.0, 'lam_kl': 0.05, 'multipv': 5, 'val_frac': 0.05, 'workers': 12, 'eval_seeds': [101, 202], 'eval_openings': 50, 'h2h_openings': 100, 'no_eval': False}
+  start: val ce 3.328 top1 legal 90.17% top1=SF-best 24.07%
+  epoch 1: train ce 3.199 legal 0.2642 kl 0.212 | val ce 3.191 top1 legal 90.80% top1=SF-best 24.02% (15s)
+  epoch 2: train ce 3.095 legal 0.2462 kl 0.349 | val ce 3.189 top1 legal 91.09% top1=SF-best 23.62% (13s)
+  epoch 3: train ce 3.006 legal 0.2276 kl 0.393 | val ce 3.208 top1 legal 91.25% top1=SF-best 23.63% (14s)
+  epoch 4: train ce 2.944 legal 0.2127 kl 0.425 | val ce 3.200 top1 legal 90.80% top1=SF-best 23.89% (13s)
+  epoch 5: train ce 2.894 legal 0.2017 kl 0.453 | val ce 3.213 top1 legal 91.43% top1=SF-best 23.74% (13s)
+  epoch 6: train ce 2.852 legal 0.1915 kl 0.472 | val ce 3.213 top1 legal 91.23% top1=SF-best 23.74% (14s)
+  epoch 7: train ce 2.814 legal 0.1836 kl 0.492 | val ce 3.220 top1 legal 90.94% top1=SF-best 24.07% (13s)
+  epoch 8: train ce 2.778 legal 0.1753 kl 0.506 | val ce 3.220 top1 legal 90.80% top1=SF-best 23.86% (14s)
+  epoch 9: train ce 2.746 legal 0.1683 kl 0.519 | val ce 3.225 top1 legal 90.78% top1=SF-best 23.89% (13s)
+  epoch 10: train ce 2.714 legal 0.1615 kl 0.531 | val ce 3.228 top1 legal 90.74% top1=SF-best 24.10% (13s)
+  epoch 11: train ce 2.685 legal 0.1555 kl 0.540 | val ce 3.230 top1 legal 90.82% top1=SF-best 23.98% (14s)
+  epoch 12: train ce 2.659 legal 0.1507 kl 0.548 | val ce 3.233 top1 legal 90.73% top1=SF-best 24.01% (13s)
+  epoch 13: train ce 2.634 legal 0.1458 kl 0.555 | val ce 3.238 top1 legal 90.76% top1=SF-best 24.15% (15s)
+  epoch 14: train ce 2.613 legal 0.1418 kl 0.560 | val ce 3.241 top1 legal 90.61% top1=SF-best 24.11% (13s)
+  epoch 15: train ce 2.594 legal 0.1385 kl 0.565 | val ce 3.245 top1 legal 90.82% top1=SF-best 24.18% (13s)
+  epoch 16: train ce 2.577 legal 0.1356 kl 0.569 | val ce 3.247 top1 legal 90.73% top1=SF-best 24.22% (14s)
+  epoch 17: train ce 2.565 legal 0.1336 kl 0.573 | val ce 3.248 top1 legal 90.73% top1=SF-best 24.28% (13s)
+  epoch 18: train ce 2.554 legal 0.1320 kl 0.574 | val ce 3.250 top1 legal 90.69% top1=SF-best 24.25% (15s)
+  epoch 19: train ce 2.547 legal 0.1309 kl 0.576 | val ce 3.251 top1 legal 90.69% top1=SF-best 24.24% (13s)
+  epoch 20: train ce 2.543 legal 0.1303 kl 0.576 | val ce 3.251 top1 legal 90.72% top1=SF-best 24.27% (13s)
+  eval runs/rt_soft/ep10 (seeds [101, 202]): P(L1-3) 0.087 | L1 0.155 L2 0.077 L3 0.028 | random moves 2.51% | vs base 0.485
+  eval runs/rt_soft/ep20 (seeds [101, 202]): P(L1-3) 0.086 | L1 0.152 L2 0.080 L3 0.025 | random moves 2.30% | vs base 0.463
+done. best ep10: P(L1-3) 0.087 -> runs/rt_soft/best
+=== 2026-11-13 10:15 6 files, 11400 train games (715688 labelled positions), 600 val games | args={'data': 'runs/sf', 'base': '/home/dacossti/chess-post-training/base_model', 'init': None, 'out': 'runs/rt_hard', 'epochs': 20, 'save_every': 10, 'bs': 32, 'lr': 0.0003, 'lam_ce': 1.0, 'target': 'hard', 'skip_base_eval': True, 'lam_legal': 1.0, 'lam_kl': 0.05, 'multipv': 5, 'val_frac': 0.05, 'workers': 12, 'eval_seeds': [101, 202], 'eval_openings': 50, 'h2h_openings': 100, 'no_eval': False}
+  start: val ce 3.328 top1 legal 90.17% top1=SF-best 24.07%
+  epoch 1: train ce 3.033 legal 0.2746 kl 0.195 | val ce 3.263 top1 legal 90.06% top1=SF-best 23.94% (14s)
+  epoch 2: train ce 2.910 legal 0.2605 kl 0.349 | val ce 3.269 top1 legal 89.94% top1=SF-best 24.20% (14s)
+  epoch 3: train ce 2.784 legal 0.2414 kl 0.408 | val ce 3.300 top1 legal 89.42% top1=SF-best 24.05% (13s)
+  epoch 4: train ce 2.694 legal 0.2276 kl 0.457 | val ce 3.315 top1 legal 89.44% top1=SF-best 24.07% (13s)
+  epoch 5: train ce 2.620 legal 0.2167 kl 0.499 | val ce 3.341 top1 legal 89.79% top1=SF-best 24.04% (15s)
+  epoch 6: train ce 2.552 legal 0.2059 kl 0.534 | val ce 3.359 top1 legal 89.61% top1=SF-best 24.11% (13s)
+  epoch 7: train ce 2.489 legal 0.1967 kl 0.566 | val ce 3.384 top1 legal 89.12% top1=SF-best 23.86% (15s)
+  epoch 8: train ce 2.433 legal 0.1886 kl 0.596 | val ce 3.399 top1 legal 89.09% top1=SF-best 23.89% (14s)
+  epoch 9: train ce 2.378 legal 0.1810 kl 0.621 | val ce 3.432 top1 legal 89.55% top1=SF-best 23.72% (13s)
+  epoch 10: train ce 2.327 legal 0.1738 kl 0.645 | val ce 3.458 top1 legal 89.31% top1=SF-best 24.07% (15s)
+  epoch 11: train ce 2.279 legal 0.1673 kl 0.666 | val ce 3.467 top1 legal 89.03% top1=SF-best 24.15% (13s)
+  epoch 12: train ce 2.235 legal 0.1615 kl 0.686 | val ce 3.491 top1 legal 89.01% top1=SF-best 24.11% (15s)
+  epoch 13: train ce 2.194 legal 0.1564 kl 0.702 | val ce 3.500 top1 legal 89.21% top1=SF-best 23.92% (13s)
+  epoch 14: train ce 2.158 legal 0.1519 kl 0.716 | val ce 3.515 top1 legal 88.94% top1=SF-best 23.94% (13s)
+  epoch 15: train ce 2.126 legal 0.1484 kl 0.729 | val ce 3.526 top1 legal 89.02% top1=SF-best 23.89% (15s)
+  epoch 16: train ce 2.098 legal 0.1453 kl 0.738 | val ce 3.534 top1 legal 88.96% top1=SF-best 23.95% (13s)
+  epoch 17: train ce 2.076 legal 0.1427 kl 0.746 | val ce 3.541 top1 legal 88.88% top1=SF-best 23.96% (15s)
+  epoch 18: train ce 2.060 legal 0.1412 kl 0.751 | val ce 3.545 top1 legal 88.86% top1=SF-best 23.99% (13s)
+  epoch 19: train ce 2.048 legal 0.1400 kl 0.754 | val ce 3.546 top1 legal 88.84% top1=SF-best 23.99% (13s)
+  epoch 20: train ce 2.042 legal 0.1394 kl 0.755 | val ce 3.546 top1 legal 88.85% top1=SF-best 23.97% (15s)
+  eval runs/rt_hard/ep10 (seeds [101, 202]): P(L1-3) 0.053 | L1 0.092 L2 0.050 L3 0.015 | random moves 3.12% | vs base 0.465
+  eval runs/rt_hard/ep20 (seeds [101, 202]): P(L1-3) 0.058 | L1 0.095 L2 0.070 L3 0.007 | random moves 3.28% | vs base 0.485
+done. no checkpoint beat the base model (P 0.085)
+=== 2026-11-13 10:28 6 files, 11400 train games (715688 labelled positions), 600 val games | args={'data': 'runs/sf', 'base': '/home/dacossti/chess-post-training/base_model', 'init': None, 'out': 'runs/rt_legal', 'epochs': 20, 'save_every': 10, 'bs': 32, 'lr': 0.0003, 'lam_ce': 0.0, 'target': 'soft', 'skip_base_eval': True, 'lam_legal': 1.0, 'lam_kl': 0.05, 'multipv': 5, 'val_frac': 0.05, 'workers': 12, 'eval_seeds': [101, 202], 'eval_openings': 50, 'h2h_openings': 100, 'no_eval': False}
+  start: val ce 3.328 top1 legal 90.17% top1=SF-best 24.07%
+  epoch 1: train ce 3.902 legal 0.1669 kl 0.492 | val ce 4.174 top1 legal 94.75% top1=SF-best 18.26% (13s)
+  epoch 2: train ce 4.155 legal 0.1217 kl 0.748 | val ce 4.244 top1 legal 95.31% top1=SF-best 18.22% (13s)
+  epoch 3: train ce 4.190 legal 0.0955 kl 0.797 | val ce 4.286 top1 legal 95.58% top1=SF-best 18.55% (15s)
+  epoch 4: train ce 4.200 legal 0.0785 kl 0.821 | val ce 4.291 top1 legal 95.52% top1=SF-best 18.59% (12s)
+  epoch 5: train ce 4.191 legal 0.0642 kl 0.824 | val ce 4.280 top1 legal 95.74% top1=SF-best 18.92% (16s)
+  epoch 6: train ce 4.181 legal 0.0543 kl 0.822 | val ce 4.298 top1 legal 95.76% top1=SF-best 19.22% (12s)
+  epoch 7: train ce 4.176 legal 0.0483 kl 0.823 | val ce 4.278 top1 legal 95.79% top1=SF-best 19.46% (13s)
+  epoch 8: train ce 4.153 legal 0.0419 kl 0.808 | val ce 4.245 top1 legal 95.82% top1=SF-best 19.82% (15s)
+  epoch 9: train ce 4.124 legal 0.0364 kl 0.785 | val ce 4.223 top1 legal 95.82% top1=SF-best 19.91% (12s)
+  epoch 10: train ce 4.106 legal 0.0334 kl 0.769 | val ce 4.219 top1 legal 95.90% top1=SF-best 20.05% (15s)
+  epoch 11: train ce 4.092 legal 0.0312 kl 0.758 | val ce 4.188 top1 legal 95.87% top1=SF-best 20.47% (13s)
+  epoch 12: train ce 4.076 legal 0.0293 kl 0.743 | val ce 4.175 top1 legal 95.84% top1=SF-best 20.49% (12s)
+  epoch 13: train ce 4.059 legal 0.0279 kl 0.730 | val ce 4.160 top1 legal 95.90% top1=SF-best 20.64% (15s)
+  epoch 14: train ce 4.044 legal 0.0268 kl 0.719 | val ce 4.145 top1 legal 95.87% top1=SF-best 20.67% (12s)
+  epoch 15: train ce 4.037 legal 0.0260 kl 0.711 | val ce 4.138 top1 legal 95.86% top1=SF-best 20.84% (15s)
+  epoch 16: train ce 4.027 legal 0.0254 kl 0.703 | val ce 4.131 top1 legal 95.85% top1=SF-best 20.85% (13s)
+  epoch 17: train ce 4.021 legal 0.0249 kl 0.698 | val ce 4.127 top1 legal 95.84% top1=SF-best 20.84% (13s)
+  epoch 18: train ce 4.015 legal 0.0245 kl 0.694 | val ce 4.123 top1 legal 95.82% top1=SF-best 20.89% (15s)
+  epoch 19: train ce 4.014 legal 0.0243 kl 0.693 | val ce 4.121 top1 legal 95.83% top1=SF-best 20.93% (13s)
+  epoch 20: train ce 4.013 legal 0.0241 kl 0.692 | val ce 4.121 top1 legal 95.83% top1=SF-best 20.93% (13s)
+  eval runs/rt_legal/ep10 (seeds [101, 202]): P(L1-3) 0.076 | L1 0.122 L2 0.065 L3 0.040 | random moves 1.49% | vs base 0.398
+  eval runs/rt_legal/ep20 (seeds [101, 202]): P(L1-3) 0.060 | L1 0.120 L2 0.040 L3 0.020 | random moves 1.24% | vs base 0.407
+done. no checkpoint beat the base model (P 0.085)
