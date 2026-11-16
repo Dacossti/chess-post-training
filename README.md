@@ -1,153 +1,167 @@
-<p align="center">
-  <img src="assets/mva.jpg" alt="Université Paris-Saclay" height="70">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="assets/ens-paris-saclay.jpg" alt="ENS Paris-Saclay" height="70">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="assets/polytechnique.png" alt="École Polytechnique" height="70">
-</p>
+# Life Expectancy and Age Limit
 
-<h1 align="center">Post-Training a Chess Language Model</h1>
+![R](https://img.shields.io/badge/R-%3E%3D%204.1-blue)
+![Shiny](https://img.shields.io/badge/Shiny-Interactive-orange)
+![Plotly](https://img.shields.io/badge/Plotly-Interactive%20Graphics-3F4F75)
+[![HLD](https://img.shields.io/badge/Data-HLD-blueviolet)](https://www.lifetable.de)
+[![HMD](https://img.shields.io/badge/Data-HMD-5A9BD5)](https://www.mortality.org)
+[![IDL](https://img.shields.io/badge/Data-IDL-8A2BE2)](https://www.supercentenarians.org)
+![Life Expectancy](https://img.shields.io/badge/Topic-Life%20Expectancy-lightgreen)
+![Reproducible](https://img.shields.io/badge/Reproducible-Yes-success)
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch">
-  <img src="https://img.shields.io/badge/Hugging%20Face-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Hugging Face">
-  <img src="https://img.shields.io/badge/Stockfish-2B2B2B?style=for-the-badge" alt="Stockfish">
-  <img src="https://img.shields.io/badge/Lichess-000000?style=for-the-badge&logo=lichess&logoColor=white" alt="Lichess">
-</p>
+## 🧭 Project Overview
 
-Homework for the **Foundations of Large Language Models** course of the
-**MVA Master (Mathématiques, Vision, Apprentissage)**, Université Paris-Saclay, Fall 2026.
+This project investigates two complementary questions:
 
-A tiny GPT-style model (**946,816 parameters**) was pre-trained on 940k Lichess games to predict the next
-move, and plays like an average online player. The task is to **post-train** it so that it wins more games,
-while everything except the weights stays fixed: architecture, tokenizer and decoding rule.
+1. **Life Expectancy** — trends across genders, countries and years.
+2. **Human Lifespan Limit** — estimation of a theoretical upper bound using Extreme Value Theory (EVT).
 
-**Result:** imitating a much stronger engine (Stockfish) does **not** generalize for a model this small.
-What works is **candidate reranking**: Stockfish scores the model's own top-4 moves, and the model learns to
-put the safest one first. This is a one-step, KL-regularized policy improvement with an engine-estimated
-Q-function. It raised the graded score **P from 0.085 to 0.124** after one round.
+The workflow combines data processing, statistical modelling, geospatial visualisation, and advanced mathematical modelling, and is fully reproducible in R.
 
 ---
 
-## The setup
+## 🥇 PART I — Life Expectancy Analysis
 
-| | |
-|---|---|
-| **Model** | GPT-style decoder, 4 layers, 4 heads, width 128, context 256, tied embeddings |
-| **Tokens** | one token per UCI move (`e2e4`, `e7e8q`, …): 1,968 moves + 3 special tokens |
-| **Input** | `[BOS] m1 m2 … mk`: the move list only. The model **never sees the board** or the legal moves |
-| **Decoding** | greedy: try the top-1 token, then the 2nd, then the 3rd. If none is legal, a **random** legal move is played |
-| **Opponent** | deterministic alpha-beta engine, levels 1–3 = search depth 1–3 plies + quiescence |
-| **Games** | 8-ply book opening, each played with both colours, draw after 250 plies |
+### 🎯 Objectives
 
-**Graded score.** $P = (S_1 + S_2 + S_3)/3$, where $S_k = (\text{wins} + 0.5\,\text{draws})/\text{games}$ against
-engine level $k$, on private openings. A round-robin tournament between all submitted models gives a second, Elo-based score.
+- Compute and analyze **life expectancy at age x** for all available countries.
+- Study **temporal trends** from the earliest to the latest year of data.
+- Compare **male vs female** life expectancy gaps.
+- Build **global and country-specific visualisations**, including time series, boxplots, choropleth world maps, and population pyramids.
 
-**Baseline.** The base model almost never loses to a random player but cannot finish games
-(level 0: 36 wins, 64 draws). Against the engine it loses almost every game: P = 0.073 on seed 0, 0.085 on my
-evaluation seeds. About 3% of its moves are illegal three times in a row and get replaced by a random move.
+---
 
-## Method: candidate reranking with Stockfish
+### 📂 Data Used
 
-Each round is on-policy (DAgger-style): the model reaches its own positions, and those positions are labelled.
+- **Human Life-Table Database (HLD)** — primary source of life expectancy at birth data.
+- **Human Mortality Database (HMD)** — complementary country-level mortality and demographic indicators.
 
-1. **Play.** The current model plays 2,000 games with the official game runner, against engine levels 0–3,
-   the base model and itself (the last two as a proxy for the tournament).
-2. **Score its own candidates.** At every position after the book, take the model's top-$k$ **legal** moves
-   ($k = 4$) and let Stockfish (10k nodes) score exactly those moves, in centipawns $v(a)$. Mates are scored
-   $\pm(3000 - 100n)$, so that a shorter mate is clearly better.
-3. **Train** on all games collected so far:
+All datasets were cleaned, harmonised, and matched using standardised country names and ISO3 codes. No raw data is redistributed in this repository.
 
-$$
-\mathcal{L} \;=\; \underbrace{\sum_{s} w_s \,\mathrm{CE}\big(q_s,\; \pi_\theta(\cdot \mid s, C_s)\big)}_{\text{rerank}}
-\;+\; \lambda_{\text{legal}} \underbrace{\big(-\log \pi_\theta(\text{legal} \mid s)\big)}_{\text{legality}}
-\;+\; \lambda_{\text{KL}} \underbrace{\mathrm{KL}\big(\pi_{\text{base}} \,\|\, \pi_\theta\big)}_{\text{anti-forgetting}}
-$$
+---
 
-where $C_s$ is the candidate set, $\pi_\theta(\cdot \mid s, C_s)$ is the model's softmax **restricted to the candidates**, and
+### 🧹 Data Processing
 
-$$
-q_s(a) \;\propto\; \exp\!\big(v(a)/T\big), \quad a \in C_s, \qquad
-w_s = \min\!\Big(1, \tfrac{\max_a v(a) - \min_a v(a)}{100}\Big).
-$$
+- Removal of duplicates, missing values, and inconsistent entries.
+- Selection of relevant variables: **Country**, **Year**, **Age**, **Sex**, **eₓ**.
+- Standardisation of country names using **ISO3 codes**, with manual corrections for problematic territories (Kosovo, Indian Ocean Territories, Siachen Glacier, etc.).
+- Merging all cleaned datasets into a unified analytical dataset.
 
-- **Only reorders, never adds.** The restricted softmax changes the order of moves the model already
-  considers. It never pushes probability towards moves the model does not understand.
-- **Positions are weighted by what is at stake.** If all candidates are about equal, the position barely
-  counts. If one candidate hangs a piece, it counts fully.
-- **Why it works where imitation fails.** It is the closed form of KL-regularized reward maximization,
-  $\pi^{\ast}(a) \propto \pi_{\text{ref}}(a)\, e^{r(a)/\beta}$ (the same objective behind RLHF and DPO). Here the
-  reward is a **dense, per-move** engine estimate of $Q(s, a)$ instead of a sparse game result, so there is
-  no credit-assignment problem and no need for exploration.
+---
 
-Settings: $T = 50$ cp, $\lambda_{\text{legal}} = 0.1$, $\lambda_{\text{KL}} = 0.3$, learning rate $10^{-4}$, 3 epochs per round.
+### 📊 Analyses Performed
 
-## Results
+- Distribution of life expectancy by **age** and **sex** (boxplot, histogram).
+- Time series analysis: sex gap (Female − Male), cross-country comparisons.
+- Regional comparisons via choropleth maps.
 
-All numbers are P on levels 1–3, measured on the same openings (seeds 101 and 202, 600 games per model),
-standard error ≈ ±0.015.
+---
 
-| Model | P (L1–3) | L1 | L2 | L3 | vs base model |
-|---|---|---|---|---|---|
-| Base model | 0.085 | 0.143 | 0.070 | 0.043 | — |
-| **Reranking, round 0** | **0.124** | **0.208** | **0.117** | 0.048 | 0.525 |
-| Reranking, round 1 | 0.105 | 0.188 | 0.087 | 0.040 | 0.507 |
+## 🥈 PART II — Human Maximum Lifespan Estimation
 
-<!-- TODO: replace with the final compare.py table (4 seeds x 50 openings, with standard errors) -->
+### 🎯 Objectives
 
-**The base model blunders a lot.** In **22%** of positions, its first choice is at least 1.5 pawns worse than
-another move in its own top 4: it "knows" a better move but ranks it lower. On held-out games, reranking
-lowered this to 20.5% and raised the share of positions where its first choice is the best candidate from 47.6% to 48.9%.
+- Estimate the **theoretical maximum age** a human can reach.
+- Apply **Extreme Value Theory (EVT)** to model exceptional lifespans.
+- Assess the **impact of outliers** (e.g. Jeanne Calment) on the estimates.
+- Compare results across **two independent EVT approaches**.
 
-## What did not work
+---
 
-| Experiment | P (L1–3) | Held-out match with Stockfish's best move | Finding |
+### 📂 Data Used
+
+- **International Database on Longevity (IDL)** — validated ages at death for individuals aged 105 and over, covering years **1906 to 2024**. The study is restricted to **French supercentenarians** to satisfy the i.i.d. assumption required by EVT and to ensure sufficient sample size.
+
+Two datasets are considered to isolate the effect of Jeanne Calment (122.45 years):
+
+| Dataset | N | Age max (years) |
+|---|---|---|
+| France (105+) | 15 054 | 122.45 |
+| France without Jeanne Calment | 15 053 | 118.93 |
+
+---
+
+### ⚙️ EVT Methodology
+
+#### Approach 1 — Peaks Over Threshold (POT) + GPD
+
+1. **Threshold selection** via Mean Residual Life plot and stability plots of ξ and σ*.
+2. **GPD fitting** using L-moments estimation (more robust than MLE when ξ ≈ 0).
+3. **Age bound estimation**: $\hat{x}^* = u - \hat{\sigma}/\hat{\xi}$ (valid when ξ < 0).
+
+**Interpretation of ξ**: ξ < 0 → finite upper bound; ξ ≥ 0 → no detectable limit.
+
+#### Approach 2 — Einmahl & Smeets (2009)
+
+Based on the methodology of [Einmahl & Smeets (2009)](https://doi.org/10.1111/j.1467-9574.2008.00410.x), originally applied to 100m world records:
+
+1. **Moment estimator** of the extreme-value index γ (Dekkers et al., 1989).
+2. **Optimal k-region selection** via minimisation of the asymptotic mean squared error (AMSE).
+3. **Endpoint estimation**: $\hat{x}^* = \hat{b}_{n/k} - \hat{a}_{n/k}/\hat{\gamma}$.
+4. **95% upper confidence bound** via the asymptotic normality result of Dekkers et al. (1989).
+
+---
+
+### 📊 Main Results
+
+Both approaches yield consistent estimates, confirming the existence of a plausible upper bound to human lifespan:
+
+| Method | Dataset | $\hat{x}^*$ (years) | Upper 95% bound |
 |---|---|---|---|
-| Base model | 0.085 | 24.1% | — |
-| On-policy distillation, 6 rounds (Stockfish top-5, soft) | 0.064 – 0.082 | — | no round beat the base model |
-| Offline distillation, 20 epochs, soft target | 0.087 | 24.3% | memorizes, does not generalize |
-| Offline distillation, 20 epochs, best move only | 0.053 – 0.058 | 24.0% | memorizes faster, plays worse |
-| Legality loss only | 0.060 – 0.076 | 18 – 21% | most legal model (1.2% random moves), but loses to the base model 0.40 – 0.60 |
+| GPD + L-moments | France | 129.37 | — |
+| GPD + L-moments | France w/o J.C. | 125.19 | — |
+| Einmahl & Smeets | France | 127.86 | 132.87 |
+| Einmahl & Smeets | France w/o J.C. | 125.87 | 129.86 |
 
-- **Imitation does not generalize.** Training loss falls, validation loss rises from the first epoch, and the
-  held-out agreement with Stockfish stays at 24%. The model has to rebuild the board from the move list with
-  4 layers. It cannot learn *why* an engine move is good, only memorize it in the positions it has seen.
-- **Legality is a trap.** Maximizing the probability of *any* legal move makes the model more legal and weaker:
-  it moves probability onto bad legal moves. At full weight it does more harm than good.
-- **Noise matters.** With 600 games per evaluation, P has a standard error of about ±0.015. Keeping the best of
-  several noisy rounds overestimates it. Final models are compared on separate seeds with error bars (`compare.py`).
-
-**Concepts:** post-training, distillation, DAgger (on-policy data aggregation), KL-regularized policy
-improvement, advantage-weighted regression, expert iteration, dense vs sparse rewards, catastrophic forgetting,
-evaluation noise and selection bias.
+These results are consistent with the international literature, which places the human lifespan limit between **125 and 132 years** (Weon & Je, 2009; de Beer et al., 2017; Pearce & Raftery, 2021).
 
 ---
 
-## Repository structure
-
-```
-chess-post-training/
-├── README.md
-├── assets/            # logos shown at the top of this page
-├── train_rerank.py    # on-policy candidate reranking (the method that works)
-├── train_distill.py   # on-policy Stockfish distillation (shared helpers + negative result)
-├── retrain.py         # offline experiments on the distillation data
-├── compare.py         # fair comparison of checkpoints, with standard errors
-└── logs/              # training and evaluation logs
-```
-
-The scripts run at the root of the course repository, next to `evaluate.py`, and use its `chess_hw` package
-(model, tokenizer, engine, game runner), which is not included here. Weights and game data are not included either.
+## 🧱 Project Structure
 
 ```bash
-uv run train_rerank.py --out runs/rr --rounds 4 --games 2000 --workers 12 --lam_legal 0.1 --lam_kl 0.3
-uv run compare.py base_model runs/rr/round0 runs/rr/round1
+📁 data/
+    HLD_database.csv          # Download from https://www.lifetable.de
+    supercentenaires.xlsx     # Download from https://www.supercentenarians.org
+
+📁 scripts/
+    plot_functions.R          # Helper functions: boxplot, histogram, choropleth, timeseries
+    map_utils.R               # Country name → ISO3 mapping
+    GPD_Supercentenarians.Rmd # POT + GPD analysis (Quarto/RMarkdown)
+    EVT_100M.Rmd              # Einmahl & Smeets analysis (Quarto/RMarkdown)
+
+📄 README.md
 ```
 
-Hardware: one laptop (16 CPU threads, RTX 3050 4 GB). Self-play and Stockfish scoring run on 12 CPU workers,
-training on the GPU. One round takes about 25 minutes.
+---
 
-## Author
+## 📚 Key References
 
-**Stave Icnel Dany Osias**, MVA Master student, Université Paris-Saclay
+- Einmahl, J.H.J. & Smeets, S.G.W.R. (2009). Ultimate 100m World Records through Extreme-Value Theory. *Statistica Neerlandica*, 63(2), 154–186.
+- Dekkers, A.L.M., Einmahl, J.H.J. & de Haan, L. (1989). A moment estimator for the index of an extreme-value distribution. *Annals of Statistics*, 17(4), 1833–1855.
+- Weon, B.M. & Je, J.H. (2009). Theoretical estimation of maximum human lifespan. *Biogerontology*, 10, 65–71.
+- de Beer, J., Bardoutsos, A. & Janssen, F. (2017). Maximum human lifespan may increase to 125 years. *Nature*, 546, E16–E17.
+- Pearce, M. & Raftery, A.E. (2021). Probabilistic forecasting of maximum human lifespan by 2100. *Demographic Research*, 44(52), 1271–1294.
+
+---
+
+## 📊 Data Sources and Acknowledgements
+
+| Source | URL |
+|---|---|
+| Human Life-Table Database (HLD) | https://www.lifetable.de |
+| Human Mortality Database (HMD) | https://www.mortality.org |
+| International Database on Longevity (IDL) | https://www.supercentenarians.org |
+
+⚠️ Raw data are **not included** in this repository due to redistribution restrictions. Please download the data directly from the official sources and place them in the `data/` folder.
+
+---
+
+## 👥 Authors
+
+- Stave Icnel Dany OSIAS
+- Keevson Judlin VAL
+- Jana AL JAMAL
+- Khadim FALL
+
+*Supervised by [Jonathan El Methni](https://sites.google.com/view/jonathanelmethni/accueil) — Université Grenoble Alpes, 2025–2026.*
