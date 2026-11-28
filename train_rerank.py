@@ -25,6 +25,16 @@ Each round:
 
     uv run train_rerank.py --out runs/rr --rounds 4 --games 2000 --workers 12
 Resume with --resume.
+
+Options added after the first run:
+  --init PATH   start from these weights instead of the base model (the KL penalty
+                still pulls towards the base model).
+  --rep_draw    a candidate move that recreates a position already seen in the game is
+                scored as a draw (0), whatever Stockfish says. The provided engine and all
+                models are deterministic and the engine ignores repetitions, so repeating a
+                position usually ends in a threefold-repetition draw. In a lost position this
+                makes the model bail out into a draw; in a won position it stops the model
+                from repeating instead of converting.
 """
 
 from __future__ import annotations
@@ -54,10 +64,11 @@ V = td.V
 W = td._W  # per-worker state (model, base, stockfish), filled by td._init_worker
 
 
-def _init_worker(model_path, base_path, sf_path, nodes, k, temp, spread_scale):
+def _init_worker(model_path, base_path, sf_path, nodes, k, temp, spread_scale, rep_draw=False):
     td._init_worker(model_path, base_path, sf_path, nodes, k, temp)
     W["k"] = k
     W["spread_scale"] = spread_scale
+    W["rep_draw"] = rep_draw
 
 
 def score_candidates(board: chess.Board, moves):
@@ -108,6 +119,7 @@ def _game_task(task):
     k, T = W["k"], W["temp"]
     board = chess.Board()
     legal, cid, cq, cw = [], [], [], []
+    n_rep = 0
     for t, u in enumerate(moves):
         lg = sorted(TOK.token_to_id[board.uci(m)] for m in board.legal_moves)
         legal.append(np.array(lg, dtype=np.int16))
@@ -116,7 +128,15 @@ def _game_task(task):
         if t >= td.BOOK_PLIES and len(lg) >= 2:
             lset = set(lg)
             cands = [int(i) for i in np.argsort(-logits[t], kind="stable") if int(i) in lset][:k]
-            vals = score_candidates(board, [chess.Move.from_uci(TOK.id_to_token[i]) for i in cands])
+            cmoves = [chess.Move.from_uci(TOK.id_to_token[i]) for i in cands]
+            vals = score_candidates(board, cmoves)
+            if vals is not None and W.get("rep_draw"):
+                for j, mv in enumerate(cmoves):
+                    board.push(mv)
+                    if board.is_repetition(2):  # this position already occurred in the game
+                        vals[j] = 0.0
+                        n_rep += 1
+                    board.pop()
             if vals is not None:
                 v = np.array(vals, dtype=np.float64)
                 q = np.exp((v - v.max()) / T)
@@ -137,14 +157,16 @@ def _game_task(task):
         "cw": [x[0] if isinstance(x, tuple) else x for x in cw],
         "cv": [x[1] if isinstance(x, tuple) else None for x in cw],
         "level": level, "score": score_for(rec.result, chess.WHITE if model_white else chess.BLACK),
-        "fallbacks": st.fallbacks, "decisions": st.decisions,
+        "fallbacks": st.fallbacks, "decisions": st.decisions, "n_rep": n_rep,
+        "termination": rec.termination,
     }
 
 
 def collect(model_path, n_games, seed, args):
     rng = random.Random(f"rr-collect-{seed}")
     tasks = [(g, seed, rng.choices(args.levels, args.level_weights)[0], g % 2 == 0) for g in range(n_games)]
-    init = (str(model_path), str(args.base), args.stockfish, args.nodes, args.k, args.temp, args.spread_scale)
+    init = (str(model_path), str(args.base), args.stockfish, args.nodes, args.k, args.temp, args.spread_scale,
+            args.rep_draw)
     out = []
     with get_context("spawn").Pool(args.workers, initializer=_init_worker, initargs=init) as pool:
         it = pool.imap_unordered(_game_task, tasks, chunksize=2)
@@ -261,6 +283,8 @@ def validate(model, base, games, args, dev):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", default=str(td.ROOT / "base_model"))
+    ap.add_argument("--init", default=None, help="starting weights (default: the base model)")
+    ap.add_argument("--rep_draw", action="store_true", help="score repetition moves as draws (0)")
     ap.add_argument("--out", default="runs/rr")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--rounds", type=int, default=4)
@@ -318,8 +342,10 @@ def main():
             train += g[nv:]
         log(f"resuming at round {start} from {cur} ({len(train)} train / {len(val)} val games)")
     else:
-        cur = Path(args.base)
-        model = load_model(args.base, device=dev)
+        cur = Path(args.init or args.base)
+        model = load_model(cur, device=dev)
+        if args.init:
+            log(f"starting from {cur}")
 
     best = max([r["eval"]["mean"] for r in hist["rounds"]], default=args.base_p)
     for r in range(start, args.rounds):
@@ -334,6 +360,10 @@ def main():
         n_lab = sum(sum(c is not None for c in g["cid"]) for g in new)
         log(f"  collected {len(new)} games, {n_lab} scored positions in {time.time() - t:.0f}s | "
             + td.collect_summary(new))
+        n_rep = sum(g.get("n_rep", 0) for g in new)
+        rep_draws = sum(g.get("termination") == "threefold_repetition" for g in new)
+        log(f"  repetition candidates scored as draws: {n_rep} | games ending in threefold repetition: "
+            f"{rep_draws}/{len(new)}")
         v0 = validate(model, base, val, args, dev)
         log(f"  before training: val top=best {v0[0]:.2%} blunder {v0[1]:.2%}")
 
