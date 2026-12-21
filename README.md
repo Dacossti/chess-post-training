@@ -35,11 +35,8 @@ tournament between models, the reranking model (round 5) was submitted.
 **Official results:** graded score **P = 0.124** on the private openings (base model 0.088), and a tournament
 Elo of **1020**, **11th of 106** submitted models (base model 1000).
 
-**After the course debrief:** the teachers noted that the best tournament models were the ones that could
-finish won games. I measured that, when a move worth at least +5 pawns was among its own top 4 candidates,
-my model played it only about half the time. Giving these decisive positions more weight in the reranking
-loss raised P to **0.132–0.136** on new held-out openings (round 5: 0.116, about 2 standard errors), while
-still beating the base model head to head (0.532). See [Stage 3](#stage-3-after-the-course-debrief-decisive-positions).
+**After the course debrief:** weighting decisive positions more raised P to **0.132–0.136** on new
+openings (round 5: 0.116), still beating the base model head to head. See [Stage 3](#stage-3-decisive-positions).
 
 ---
 
@@ -72,18 +69,18 @@ Each round is on-policy (DAgger-style): the model reaches its own positions, and
    $\pm(3000 - 100n)$, so that a shorter mate is clearly better.
 3. **Train** on all games collected so far:
 
-$$
+```math
 \mathcal{L} \;=\; \underbrace{\sum_{s} w_s \,\mathrm{CE}\big(q_s,\; \pi_\theta(\cdot \mid s, C_s)\big)}_{\text{rerank}}
 \;+\; \lambda_{\text{legal}} \underbrace{\big(-\log \pi_\theta(\text{legal} \mid s)\big)}_{\text{legality}}
 \;+\; \lambda_{\text{KL}} \underbrace{\mathrm{KL}\big(\pi_{\text{base}} \,\|\, \pi_\theta\big)}_{\text{anti-forgetting}}
-$$
+```
 
 where $C_s$ is the candidate set, $\pi_\theta(\cdot \mid s, C_s)$ is the model's softmax **restricted to the candidates**, and
 
-$$
+```math
 q_s(a) \;\propto\; \exp\!\big(v(a)/T\big), \quad a \in C_s, \qquad
 w_s = \min\!\Big(1, \tfrac{\max_a v(a) - \min_a v(a)}{100}\Big).
-$$
+```
 
 - **Only reorders, never adds.** The restricted softmax changes the order of moves the model already
   considers. It never pushes probability towards moves the model does not understand.
@@ -110,11 +107,11 @@ particular engine. The second stage optimizes the graded quantity directly, star
    where every game ended the same way carry no signal and are skipped.
 3. **Train:**
 
-$$
+```math
 \mathcal{L} \;=\; -\sum_{g} A_g \,\frac{1}{|g|}\sum_{t \in g} \log \pi_\theta(a_t \mid s_t)
 \;+\; \beta\, \mathrm{KL}\big(\pi_{\text{ref}} \,\|\, \pi_\theta\big)
 \;+\; \lambda_{\text{legal}} \big(-\log \pi_\theta(\text{legal} \mid s)\big)
-$$
+```
 
 with the KL towards round 5 and the legality term computed at the model's plies.
 
@@ -156,67 +153,31 @@ The gains come from the first three rounds, then the method saturates at P ≈ 0
 another move in its own top 4: it "knows" a better move but ranks it lower. On held-out games, reranking
 lowered this to 19.8% and raised the share of positions where its first choice is the best candidate from 47.6% to 48.6%.
 
-## Stage 3: after the course debrief: decisive positions
+## Stage 3: decisive positions
 
-The course debrief analysed all the submissions. Two points matched what I had seen in my own games:
-the engine score came mostly from threefold-repetition draws, and the best tournament models were the
-ones that **converted their won positions**.
+The course debrief found that the best tournament models were those that **converted won positions**.
+Mine did not: in games where a move worth +5 pawns was among its top 4 candidates, it won only **10%**
+(43% lost, 44% drawn by repetition). When such a move was a candidate, the model ranked it first only
+**about 54%** of the time ([logs/finish_analysis.log](logs/finish_analysis.log)).
 
-**Diagnosis.** I looked at the games where, at some point, a move worth at least +5 pawns was among the
-model's top 4 candidates (about 1,070 of every 2,000 games, mostly against engine levels 1–2, which
-hang pieces). The model **won only about 10% of them**:
+**The fix:** weight decisive positions more. The position weight was capped at 1, so a free queen
+counted as much as a one-pawn gap. Raising the cap to 5 (`--w_cap 5`) keeps pure reranking of the
+model's own moves, with repetitions scored as draws (`--rep_draw`).
 
-| How these games ended | Share |
-|---|---|
-| lost by checkmate | ≈ 43% |
-| draw by threefold repetition | ≈ 44% |
-| won by checkmate | ≈ 10% |
-| stalemate | ≈ 3% |
+**Held-out comparison** (new seeds 707–1010, 400 games per level per model):
 
-So the problem was not only delivering mate: the model **missed the winning move it already considered**.
-In the positions where a +5 move was among its 4 candidates (and at least 3 pawns above the median
-candidate), its first choice was that move only **53–55%** of the time.
+| Model | P (L1–3) | L3 | Random moves | vs base model |
+|---|---|---|---|---|
+| Base model | 0.096 ± 0.006 | 0.043 | 2.89% | — |
+| Round 5 (submitted) | 0.116 ± 0.006 | 0.026 | 3.40% | 0.530 ± 0.010 |
+| Decisive, round 1 | 0.136 ± 0.007 | 0.055 | 3.02% | 0.521 ± 0.011 |
+| **Decisive, round 2** | **0.132 ± 0.006** | **0.059** | **2.92%** | **0.532 ± 0.010** |
 
-**First fix (did not work): add Stockfish's best move in winning positions** (`--finish_cp 300`). In
-positions where the best candidate is worth at least +3 pawns, Stockfish's own best move is added to the
-candidates when the model does not consider it. Over 3 rounds, about 21,000 moves were added per round,
-but the conversion rate stayed at 9–10% and P dropped to 0.109 and 0.100 on the per-round evaluation
-(seeds 101 and 202), against 0.139–0.145 for the second fix below on the same seeds. The training
-accuracy rose while the validation accuracy stayed flat: adding moves the model does not consider is
-imitation again, and it memorizes instead of generalizing, as in the distillation experiments.
-
-**Second fix (worked): weight decisive positions more** (`--w_cap 5`). The position weight was
-$w_s = \min(1, (\max_a v(a) - \min_a v(a))/100)$, so a position where one candidate wins a queen counted
-the same as one where the gap is a single pawn. Raising the cap to 5 lets decisive positions count up to
-five times more. The candidates are unchanged: it is still pure reranking of the model's own moves.
-Repetitions are scored as draws (`--rep_draw`), so repeating is attractive when behind and penalized when ahead.
-
-The training log tracks a related measure on validation games: among positions where a +5 move is a
-candidate and is at least 3 pawns above the *worst* candidate (a broader set than in the diagnosis above,
-which compared with the median candidate), the share where the model ranks that move first rose from
-49.7% to 55.1% over the 3 rounds. Final comparison on **new seeds (707, 808, 909, 1010)**, never used
-for training or for choosing checkpoints, 400 games per level per model:
-
-| Model | P (L1–3) | L1 | L2 | L3 | Random moves | vs base model |
-|---|---|---|---|---|---|---|
-| Base model | 0.096 ± 0.006 | 0.169 | 0.076 | 0.043 | 2.89% | — |
-| Round 5 (submitted) | 0.116 ± 0.006 | 0.219 | 0.102 | 0.026 | 3.40% | 0.530 ± 0.010 |
-| Decisive, round 0 | 0.126 ± 0.006 | 0.233 | 0.109 | 0.036 | 3.31% | 0.519 ± 0.011 |
-| Decisive, round 1 | 0.136 ± 0.007 | 0.242 | 0.111 | 0.055 | 3.02% | 0.521 ± 0.011 |
-| **Decisive, round 2** | **0.132 ± 0.006** | **0.228** | **0.109** | **0.059** | **2.92%** | **0.532 ± 0.010** |
-
-Rounds 1 and 2 gain about +0.02 over round 5, about 2 standard errors of the difference, and **+38–42%**
-over the base model. Unlike the GRPO checkpoints, they still beat the base model head to head. Round 2 is
-my preferred model: tied with round 1 on P, but best against the base model and at level 3, with fewer
-random moves than round 5 (2.92% vs 3.40%). Choosing the best of three on the same seeds
-flatters it slightly. The conversion of won games in self-play did not clearly improve, so finishing games
-remains the main open problem.
+About +0.02 over round 5 (≈ 2 standard errors), and unlike GRPO, no loss against the base model.
+Converting won games remains the main open problem.
 
 ```bash
-uv run train_rerank.py --init runs/rr/round5 --out runs/decisive --rounds 3 --games 2000 --workers 12 \
-    --lam_legal 0.3 --lam_kl 0.3 --rep_draw --w_cap 5
-uv run compare.py base_model runs/rr/round5 runs/decisive/round0 runs/decisive/round1 runs/decisive/round2 \
-    --seeds 707 808 909 1010
+uv run train_rerank.py --init runs/rr/round5 --out runs/decisive --rounds 3 --lam_legal 0.3 --lam_kl 0.3 --rep_draw --w_cap 5
 ```
 
 ## What did not work
@@ -229,7 +190,7 @@ uv run compare.py base_model runs/rr/round5 runs/decisive/round0 runs/decisive/r
 | Offline distillation, 20 epochs, best move only | 0.053 – 0.058 | 24.0% | memorizes faster, plays worse |
 | Legality loss only | 0.060 – 0.076 | 18 – 21% | most legal model (1.2% random moves), but loses to the base model 0.40 – 0.60 |
 | Reranking + repetitions scored as draws, from round 5 (3 rounds) | 0.111 – 0.126 (held-out seeds) | — | +0.008 over round 5 (≈ 1 SE), lower vs base model (0.519); not kept |
-| Adding Stockfish's best move in winning positions, from round 5 (3 rounds) | 0.100 – 0.109 (per-round eval) | — | conversion of won positions unchanged (≈ 10%); memorizes, as in distillation |
+| Adding Stockfish's best move in winning positions (`--finish_cp 300`), from round 5 (3 rounds) | 0.100 – 0.109 (seeds 101, 202) | — | conversion unchanged (≈ 10%); memorizes, as in distillation |
 
 - **Imitation does not generalize.** Training loss falls, validation loss rises from the first epoch, and the
   held-out agreement with Stockfish stays at 24%. The model has to rebuild the board from the move list with
@@ -252,12 +213,12 @@ evaluation noise and selection bias.
 chess-post-training/
 ├── README.md
 ├── assets/            # logos shown at the top of this page
-├── train_rerank.py    # on-policy candidate reranking (the submitted method, plus the stage-3 options)
+├── train_rerank.py    # on-policy candidate reranking (the submitted method; stage 3 options)
 ├── train_rl.py        # GRPO on game results, starting from a reranking checkpoint
 ├── train_distill.py   # on-policy Stockfish distillation (shared helpers + negative result)
 ├── retrain.py         # offline experiments on the distillation data
 ├── compare.py         # fair comparison of checkpoints, with standard errors
-└── logs/              # training and evaluation logs (stage 3: finish.log, decisive.log, finish_analysis.log, compare_decisive.log)
+└── logs/              # training and evaluation logs
 ```
 
 The scripts run at the root of the course repository, next to `evaluate.py`, and use its `chess_hw` package
@@ -267,7 +228,6 @@ The scripts run at the root of the course repository, next to `evaluate.py`, and
 uv run train_rerank.py --out runs/rr --rounds 4 --games 2000 --workers 12 --lam_legal 0.1 --lam_kl 0.3
 uv run compare.py base_model runs/rr/round0 runs/rr/round1
 uv run train_rl.py --init runs/rr/round5 --out runs/rl --iters 12 --workers 12
-uv run train_rerank.py --init runs/rr/round5 --out runs/decisive --rounds 3 --lam_legal 0.3 --lam_kl 0.3 --rep_draw --w_cap 5
 ```
 
 Hardware: one laptop (16 CPU threads, RTX 3050 4 GB). Self-play and Stockfish scoring run on 12 CPU workers,
