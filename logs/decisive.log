@@ -1,0 +1,39 @@
+=== 2026-12-21 17:44 device=cuda args={'base': '/home/dacossti/chess-post-training/base_model', 'init': 'runs/rr/round5', 'rep_draw': True, 'w_cap': 5.0, 'finish_cp': 0.0, 'out': 'runs/decisive', 'resume': False, 'rounds': 3, 'games': 2000, 'workers': 12, 'levels': [0, 1, 2, 3, -1, -2], 'level_weights': [0.05, 0.3, 0.3, 0.15, 0.1, 0.1], 'stockfish': '/usr/games/stockfish', 'nodes': 10000, 'k': 4, 'temp': 50.0, 'spread_scale': 100.0, 'epochs': 3, 'bs': 32, 'lr': 0.0001, 'lam_legal': 0.3, 'lam_kl': 0.3, 'val_frac': 0.05, 'eval_seeds': [101, 202], 'eval_openings': 50, 'h2h_openings': 100, 'base_p': 0.085, 'K': 4}
+starting from runs/rr/round5
+--- round 0
+play+label: 100%|██████████████████████████████████████████████████████████████████| 2000/2000 [11:51<00:00,  2.81it/s]
+  collected 2000 games, 131776 scored positions in 714s | self-play scores self:0.495 base:0.521 L0:0.735 L1:0.216 L2:0.101 L3:0.045 | random-move rate 3.30%
+  repetition candidates scored as draws: 3941 | games ending in threefold repetition: 698/2000
+  finishing moves added: 0 | games where the model reached +5 pawns: 1063, won 113 (10.6%)
+  before training: val top=best 48.67% blunder 20.59% winning-move-first 49.7%
+  epoch 0: rerank 1.253 legal 0.2976 kl 0.146 | train: top=best 47.71% blunder 21.47% winning-move-first 53.3% | val: top=best 48.97% blunder 19.86% winning-move-first 50.7%
+  epoch 1: rerank 1.210 legal 0.2912 kl 0.148 | train: top=best 49.59% blunder 19.77% winning-move-first 57.6% | val: top=best 49.25% blunder 20.13% winning-move-first 51.9%
+  epoch 2: rerank 1.161 legal 0.2877 kl 0.148 | train: top=best 51.88% blunder 17.69% winning-move-first 62.5% | val: top=best 49.50% blunder 20.21% winning-move-first 52.9%
+  trained on 1900 games in 10s -> runs/decisive/round0
+  eval runs/decisive/round0 (seeds [101, 202]): P(L1-3) 0.139 | L1 0.263 L2 0.100 L3 0.055 | random moves 2.91% | vs base 0.515
+  new best P=0.139 -> runs/decisive/best
+--- round 1
+play+label: 100%|██████████████████████████████████████████████████████████████████| 2000/2000 [12:03<00:00,  2.76it/s]
+  collected 2000 games, 132482 scored positions in 726s | self-play scores self:0.505 base:0.542 L0:0.730 L1:0.227 L2:0.103 L3:0.050 | random-move rate 2.96%
+  repetition candidates scored as draws: 4019 | games ending in threefold repetition: 707/2000
+  finishing moves added: 0 | games where the model reached +5 pawns: 1063, won 108 (10.2%)
+  before training: val top=best 48.51% blunder 20.87% winning-move-first 53.3%
+  epoch 0: rerank 1.206 legal 0.2852 kl 0.152 | train: top=best 49.63% blunder 19.34% winning-move-first 58.2% | val: top=best 48.97% blunder 20.79% winning-move-first 53.7%
+  epoch 1: rerank 1.162 legal 0.2786 kl 0.158 | train: top=best 51.75% blunder 17.47% winning-move-first 62.7% | val: top=best 48.98% blunder 20.67% winning-move-first 54.5%
+  epoch 2: rerank 1.116 legal 0.2713 kl 0.154 | train: top=best 53.98% blunder 15.51% winning-move-first 67.6% | val: top=best 48.95% blunder 20.49% winning-move-first 55.1%
+  trained on 3800 games in 17s -> runs/decisive/round1
+  eval runs/decisive/round1 (seeds [101, 202]): P(L1-3) 0.141 | L1 0.253 L2 0.122 L3 0.048 | random moves 3.00% | vs base 0.535
+  new best P=0.141 -> runs/decisive/best
+--- round 2
+play+label: 100%|██████████████████████████████████████████████████████████████████| 2000/2000 [11:03<00:00,  3.01it/s]
+  collected 2000 games, 133852 scored positions in 666s | self-play scores self:0.500 base:0.540 L0:0.710 L1:0.226 L2:0.108 L3:0.071 | random-move rate 2.82%
+  repetition candidates scored as draws: 4317 | games ending in threefold repetition: 803/2000
+  finishing moves added: 0 | games where the model reached +5 pawns: 1066, won 93 (8.7%)
+  before training: val top=best 49.33% blunder 20.72% winning-move-first 54.9%
+  epoch 0: rerank 1.172 legal 0.2749 kl 0.162 | train: top=best 51.24% blunder 17.72% winning-move-first 62.0% | val: top=best 48.90% blunder 21.07% winning-move-first 54.1%
+  epoch 1: rerank 1.133 legal 0.2698 kl 0.166 | train: top=best 52.98% blunder 16.24% winning-move-first 66.1% | val: top=best 49.24% blunder 20.77% winning-move-first 54.7%
+  epoch 2: rerank 1.092 legal 0.2626 kl 0.162 | train: top=best 55.09% blunder 14.45% winning-move-first 70.4% | val: top=best 49.10% blunder 20.94% winning-move-first 54.2%
+  trained on 5700 games in 26s -> runs/decisive/round2
+  eval runs/decisive/round2 (seeds [101, 202]): P(L1-3) 0.145 | L1 0.250 L2 0.130 L3 0.055 | random moves 3.04% | vs base 0.505
+  new best P=0.145 -> runs/decisive/best
+done. best P(L1-3) 0.145: runs/decisive/best

@@ -1,0 +1,35 @@
+=== 2026-12-21 16:12 device=cuda args={'base': '/home/dacossti/chess-post-training/base_model', 'init': 'runs/rr/round5', 'rep_draw': True, 'finish_cp': 300.0, 'out': 'runs/finish', 'resume': False, 'rounds': 3, 'games': 2000, 'workers': 12, 'levels': [0, 1, 2, 3, -1, -2], 'level_weights': [0.05, 0.3, 0.3, 0.15, 0.1, 0.1], 'stockfish': '/usr/games/stockfish', 'nodes': 10000, 'k': 4, 'temp': 50.0, 'spread_scale': 100.0, 'epochs': 3, 'bs': 32, 'lr': 0.0001, 'lam_legal': 0.3, 'lam_kl': 0.3, 'val_frac': 0.05, 'eval_seeds': [101, 202], 'eval_openings': 50, 'h2h_openings': 100, 'base_p': 0.085, 'K': 5}
+starting from runs/rr/round5
+--- round 0
+play+label: 100%|██████████████████████████████████████████████████████████████████| 2000/2000 [13:11<00:00,  2.53it/s]
+  collected 2000 games, 131776 scored positions in 794s | self-play scores self:0.495 base:0.521 L0:0.735 L1:0.216 L2:0.101 L3:0.045 | random-move rate 3.30%
+  repetition candidates scored as draws: 4048 | games ending in threefold repetition: 698/2000
+  finishing moves added: 21720 | games where the model reached +5 pawns: 1084, won 113 (10.4%)
+  before training: val top=best 44.20% blunder 25.38%
+  epoch 0: rerank 1.600 legal 0.3225 kl 0.166 | train: top=best 42.66% blunder 26.25% | val: top=best 43.96% blunder 25.94%
+  epoch 1: rerank 1.505 legal 0.3477 kl 0.199 | train: top=best 43.89% blunder 25.46% | val: top=best 44.22% blunder 25.86%
+  epoch 2: rerank 1.442 legal 0.3454 kl 0.203 | train: top=best 45.64% blunder 24.03% | val: top=best 43.87% blunder 25.99%
+  trained on 1900 games in 10s -> runs/finish/round0
+  eval runs/finish/round0 (seeds [101, 202]): P(L1-3) 0.109 | L1 0.198 L2 0.095 L3 0.035 | random moves 3.51% | vs base 0.517
+  new best P=0.109 -> runs/finish/best
+--- round 1
+play+label: 100%|██████████████████████████████████████████████████████████████████| 2000/2000 [13:28<00:00,  2.47it/s]
+  collected 2000 games, 131053 scored positions in 818s | self-play scores self:0.487 base:0.508 L0:0.719 L1:0.200 L2:0.091 L3:0.035 | random-move rate 3.60%
+  repetition candidates scored as draws: 4101 | games ending in threefold repetition: 657/2000
+  finishing moves added: 21102 | games where the model reached +5 pawns: 1073, won 95 (8.9%)
+  before training: val top=best 43.34% blunder 26.26%
+  epoch 0: rerank 1.485 legal 0.3546 kl 0.208 | train: top=best 44.28% blunder 25.08% | val: top=best 43.24% blunder 26.42%
+  epoch 1: rerank 1.426 legal 0.3513 kl 0.218 | train: top=best 45.96% blunder 23.75% | val: top=best 43.75% blunder 26.14%
+  epoch 2: rerank 1.380 legal 0.3377 kl 0.210 | train: top=best 48.04% blunder 22.13% | val: top=best 43.53% blunder 26.04%
+  trained on 3800 games in 16s -> runs/finish/round1
+  eval runs/finish/round1 (seeds [101, 202]): P(L1-3) 0.100 | L1 0.172 L2 0.092 L3 0.035 | random moves 3.33% | vs base 0.507
+--- round 2
+play+label: 100%|██████████████████████████████████████████████████████████████████| 2000/2000 [12:00<00:00,  2.78it/s]
+  collected 2000 games, 132068 scored positions in 723s | self-play scores self:0.494 base:0.533 L0:0.715 L1:0.191 L2:0.108 L3:0.057 | random-move rate 3.73%
+  repetition candidates scored as draws: 3946 | games ending in threefold repetition: 690/2000
+  finishing moves added: 21166 | games where the model reached +5 pawns: 1097, won 112 (10.2%)
+  before training: val top=best 43.21% blunder 25.76%
+  epoch 0: rerank 1.432 legal 0.3523 kl 0.222 | train: top=best 45.92% blunder 23.72% | val: top=best 43.14% blunder 25.92%
+  epoch 1: rerank 1.390 legal 0.3409 kl 0.223 | train: top=best 47.35% blunder 22.61% | val: top=best 43.26% blunder 25.87%
+  epoch 2: rerank 1.351 legal 0.3291 kl 0.215 | train: top=best 49.26% blunder 21.10% | val: top=best 43.22% blunder 25.82%
+  trained on 5700 games in 24s -> runs/finish/round2

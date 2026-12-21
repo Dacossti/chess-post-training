@@ -1,0 +1,9 @@
+uv run compare.py base_model runs/rr/round5 runs/decisive/round0 runs/decisive/round1 runs/decisive/round2 --seeds 707 808 909 1010 --out runs/compare_decisive.json
+
+400 games per level per model (seeds [707, 808, 909, 1010])
+model                                   P (L1-3)     L1     L2     L3  random         vs base
+base_model                       0.096 ± 0.006  0.169  0.076  0.043  2.89%               -
+runs/rr/round5                   0.116 ± 0.006  0.219  0.102  0.026  3.40%   0.530 ± 0.010
+runs/decisive/round0             0.126 ± 0.006  0.233  0.109  0.036  3.31%   0.519 ± 0.011
+runs/decisive/round1             0.136 ± 0.007  0.242  0.111  0.055  3.02%   0.521 ± 0.011
+runs/decisive/round2             0.132 ± 0.006  0.228  0.109  0.059  2.92%   0.532 ± 0.010

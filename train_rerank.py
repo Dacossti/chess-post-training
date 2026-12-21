@@ -64,11 +64,24 @@ V = td.V
 W = td._W  # per-worker state (model, base, stockfish), filled by td._init_worker
 
 
-def _init_worker(model_path, base_path, sf_path, nodes, k, temp, spread_scale, rep_draw=False):
+def _init_worker(model_path, base_path, sf_path, nodes, k, temp, spread_scale, rep_draw=False, finish_cp=0.0):
     td._init_worker(model_path, base_path, sf_path, nodes, k, temp)
     W["k"] = k
     W["spread_scale"] = spread_scale
     W["rep_draw"] = rep_draw
+    W["finish_cp"] = finish_cp
+
+
+def stockfish_best(board: chess.Board):
+    """Stockfish's own best move and its value (centipawns, side to move), or (None, None)."""
+    try:
+        info = W["sf"].analyse(board, chess.engine.Limit(nodes=W["nodes"]))
+    except Exception:
+        return None, None
+    pv = info.get("pv")
+    if not pv or "score" not in info:
+        return None, None
+    return pv[0], td.score_to_value(info["score"], board.turn)
 
 
 def score_candidates(board: chess.Board, moves):
@@ -119,7 +132,9 @@ def _game_task(task):
     k, T = W["k"], W["temp"]
     board = chess.Board()
     legal, cid, cq, cw = [], [], [], []
-    n_rep = 0
+    n_rep = n_fin = 0
+    model_color = chess.WHITE if model_white else chess.BLACK
+    max_adv = -1e9  # best value the model had in hand at one of its own moves
     for t, u in enumerate(moves):
         lg = sorted(TOK.token_to_id[board.uci(m)] for m in board.legal_moves)
         legal.append(np.array(lg, dtype=np.int16))
@@ -130,6 +145,20 @@ def _game_task(task):
             cands = [int(i) for i in np.argsort(-logits[t], kind="stable") if int(i) in lset][:k]
             cmoves = [chess.Move.from_uci(TOK.id_to_token[i]) for i in cands]
             vals = score_candidates(board, cmoves)
+            if vals is not None and W.get("finish_cp") and max(vals) >= W["finish_cp"]:
+                # Winning position: make sure the move that converts is a candidate, even if the model
+                # does not consider it. The base model has seen few mates (most Lichess games end by
+                # resignation), so reranking its own top-k alone cannot teach it to finish games.
+                bm, bv = stockfish_best(board)
+                if bm is not None and bm not in cmoves and board.is_legal(bm):
+                    bid = TOK.token_to_id.get(board.uci(bm))
+                    if bid is not None:
+                        cands.append(int(bid))
+                        cmoves.append(bm)
+                        vals.append(bv)
+                        n_fin += 1
+            if vals is not None and board.turn == model_color:
+                max_adv = max(max_adv, max(vals))
             if vals is not None and W.get("rep_draw"):
                 for j, mv in enumerate(cmoves):
                     board.push(mv)
@@ -157,7 +186,8 @@ def _game_task(task):
         "cw": [x[0] if isinstance(x, tuple) else x for x in cw],
         "cv": [x[1] if isinstance(x, tuple) else None for x in cw],
         "level": level, "score": score_for(rec.result, chess.WHITE if model_white else chess.BLACK),
-        "fallbacks": st.fallbacks, "decisions": st.decisions, "n_rep": n_rep,
+        "fallbacks": st.fallbacks, "decisions": st.decisions, "n_rep": n_rep, "n_fin": n_fin,
+        "max_adv": float(max_adv),
         "termination": rec.termination,
     }
 
@@ -166,7 +196,7 @@ def collect(model_path, n_games, seed, args):
     rng = random.Random(f"rr-collect-{seed}")
     tasks = [(g, seed, rng.choices(args.levels, args.level_weights)[0], g % 2 == 0) for g in range(n_games)]
     init = (str(model_path), str(args.base), args.stockfish, args.nodes, args.k, args.temp, args.spread_scale,
-            args.rep_draw)
+            args.rep_draw, args.finish_cp)
     out = []
     with get_context("spawn").Pool(args.workers, initializer=_init_worker, initargs=init) as pool:
         it = pool.imap_unordered(_game_task, tasks, chunksize=2)
@@ -178,6 +208,10 @@ def collect(model_path, n_games, seed, args):
         for g in it:
             out.append(g)
     return out
+
+
+W_CAP = 1.0      # set from --w_cap in main()
+SPREAD = 100.0   # set from --spread_scale in main()
 
 
 def make_batch(games, K, dev):
@@ -203,7 +237,8 @@ def make_batch(games, K, dev):
                 cq[i, t, :m] = g["cq"][t]
                 cv[i, t, :m] = g["cv"][t]
                 cmask[i, t, :m] = True
-                cw[i, t] = g["cw"][t]
+                v = np.asarray(g["cv"][t], dtype=np.float64)
+                cw[i, t] = min(W_CAP, (v.max() - v.min()) / SPREAD)
     mask = torch.zeros(B * T * V, dtype=torch.bool)
     mask[torch.from_numpy(np.concatenate(flat))] = True
     to = lambda a: torch.from_numpy(a).to(dev, non_blocking=True)  # noqa: E731
@@ -234,7 +269,10 @@ def losses(model, base, batch, args):
         hf = has.float()
         best_rate = (((v_best - v_top) < 1e-3).float() * hf).sum() / hf.sum().clamp(min=1)
         blunder = (((v_best - v_top) >= 150).float() * hf).sum() / hf.sum().clamp(min=1)
-    return l_rr, l_legal, l_kl, best_rate, blunder
+        v_min = cv.masked_fill(~cmask, 1e9).min(-1).values
+        dec = (has & (v_best >= 500) & (v_best - v_min >= 300)).float()  # a winning move is a candidate
+        decisive = (((v_best - v_top) <= 50).float() * dec).sum() / dec.sum().clamp(min=1)
+    return l_rr, l_legal, l_kl, best_rate, blunder, decisive
 
 
 def run_epochs(model, base, games, args, dev, log, epochs, val=None):
@@ -246,24 +284,24 @@ def run_epochs(model, base, games, args, dev, log, epochs, val=None):
     for ep in range(epochs):
         model.train()
         random.shuffle(order)
-        acc, nb = np.zeros(5), 0
+        acc, nb = np.zeros(6), 0
         for s in range(0, len(order), args.bs):
-            b = make_batch([games[i] for i in order[s:s + args.bs]], args.k, dev)
-            l_rr, l_legal, l_kl, br, bl = losses(model, base, b, args)
+            b = make_batch([games[i] for i in order[s:s + args.bs]], args.K, dev)
+            l_rr, l_legal, l_kl, br, bl, dc = losses(model, base, b, args)
             loss = l_rr + args.lam_legal * l_legal + args.lam_kl * l_kl
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             sched.step()
-            acc += [l_rr.item(), l_legal.item(), l_kl.item(), br.item(), bl.item()]
+            acc += [l_rr.item(), l_legal.item(), l_kl.item(), br.item(), bl.item(), dc.item()]
             nb += 1
         a = acc / max(nb, 1)
         msg = (f"  epoch {ep}: rerank {a[0]:.3f} legal {a[1]:.4f} kl {a[2]:.3f} | train: top=best {a[3]:.2%} "
-               f"blunder {a[4]:.2%}")
+               f"blunder {a[4]:.2%} winning-move-first {a[5]:.1%}")
         if val:
             v = validate(model, base, val, args, dev)
-            msg += f" | val: top=best {v[0]:.2%} blunder {v[1]:.2%}"
+            msg += f" | val: top=best {v[0]:.2%} blunder {v[1]:.2%} winning-move-first {v[2]:.1%}"
         log(msg)
     model.eval()
 
@@ -271,11 +309,11 @@ def run_epochs(model, base, games, args, dev, log, epochs, val=None):
 @torch.no_grad()
 def validate(model, base, games, args, dev):
     model.eval()
-    s, n = np.zeros(2), 0
+    s, n = np.zeros(3), 0
     for i in range(0, len(games), args.bs):
-        b = make_batch(games[i:i + args.bs], args.k, dev)
-        _, _, _, br, bl = losses(model, base, b, args)
-        s += [br.item(), bl.item()]
+        b = make_batch(games[i:i + args.bs], args.K, dev)
+        _, _, _, br, bl, dc = losses(model, base, b, args)
+        s += [br.item(), bl.item(), dc.item()]
         n += 1
     return s / max(n, 1)
 
@@ -285,6 +323,11 @@ def main():
     ap.add_argument("--base", default=str(td.ROOT / "base_model"))
     ap.add_argument("--init", default=None, help="starting weights (default: the base model)")
     ap.add_argument("--rep_draw", action="store_true", help="score repetition moves as draws (0)")
+    ap.add_argument("--w_cap", type=float, default=1.0,
+                    help="position weight = min(w_cap, spread / spread_scale): > 1 lets decisive positions count more")
+    ap.add_argument("--finish_cp", type=float, default=0.0,
+                    help="if > 0: when the best candidate is worth at least this many centipawns, add Stockfish's "
+                         "own best move to the candidates (teaches the model to convert won positions)")
     ap.add_argument("--out", default="runs/rr")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--rounds", type=int, default=4)
@@ -311,6 +354,9 @@ def main():
     args = ap.parse_args()
     assert len(args.levels) == len(args.level_weights)
     args.stockfish = td.find_stockfish(args.stockfish)
+    args.K = args.k + (1 if args.finish_cp > 0 else 0)
+    global W_CAP, SPREAD
+    W_CAP, SPREAD = args.w_cap, args.spread_scale
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -364,8 +410,13 @@ def main():
         rep_draws = sum(g.get("termination") == "threefold_repetition" for g in new)
         log(f"  repetition candidates scored as draws: {n_rep} | games ending in threefold repetition: "
             f"{rep_draws}/{len(new)}")
+        n_fin = sum(g.get("n_fin", 0) for g in new)
+        won_pos = [g for g in new if g.get("max_adv", -1e9) >= 500]
+        conv = sum(g["score"] == 1.0 for g in won_pos)
+        log(f"  finishing moves added: {n_fin} | games where the model reached +5 pawns: {len(won_pos)}, "
+            f"won {conv} ({conv / max(len(won_pos), 1):.1%})")
         v0 = validate(model, base, val, args, dev)
-        log(f"  before training: val top=best {v0[0]:.2%} blunder {v0[1]:.2%}")
+        log(f"  before training: val top=best {v0[0]:.2%} blunder {v0[1]:.2%} winning-move-first {v0[2]:.1%}")
 
         t = time.time()
         run_epochs(model, base, train, args, dev, log, args.epochs, val=val)
