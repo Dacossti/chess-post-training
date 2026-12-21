@@ -180,7 +180,8 @@ candidate), its first choice was that move only **53–55%** of the time.
 **First fix (did not work): add Stockfish's best move in winning positions** (`--finish_cp 300`). In
 positions where the best candidate is worth at least +3 pawns, Stockfish's own best move is added to the
 candidates when the model does not consider it. Over 3 rounds, about 21,000 moves were added per round,
-but the conversion rate stayed at 9–10% and P fell (0.109, 0.100 on the per-round evaluation). The training
+but the conversion rate stayed at 9–10% and P dropped to 0.109 and 0.100 on the per-round evaluation
+(seeds 101 and 202), against 0.139–0.145 for the second fix below on the same seeds. The training
 accuracy rose while the validation accuracy stayed flat: adding moves the model does not consider is
 imitation again, and it memorizes instead of generalizing, as in the distillation experiments.
 
@@ -190,8 +191,10 @@ the same as one where the gap is a single pawn. Raising the cap to 5 lets decisi
 five times more. The candidates are unchanged: it is still pure reranking of the model's own moves.
 Repetitions are scored as draws (`--rep_draw`), so repeating is attractive when behind and penalized when ahead.
 
-On validation games, the share of decisive positions where the model ranks the winning move first rose
-from 49.7% to 55.1% over the 3 rounds. Final comparison on **new seeds (707, 808, 909, 1010)**, never used
+The training log tracks a related measure on validation games: among positions where a +5 move is a
+candidate and is at least 3 pawns above the *worst* candidate (a broader set than in the diagnosis above,
+which compared with the median candidate), the share where the model ranks that move first rose from
+49.7% to 55.1% over the 3 rounds. Final comparison on **new seeds (707, 808, 909, 1010)**, never used
 for training or for choosing checkpoints, 400 games per level per model:
 
 | Model | P (L1–3) | L1 | L2 | L3 | Random moves | vs base model |
@@ -204,8 +207,8 @@ for training or for choosing checkpoints, 400 games per level per model:
 
 Rounds 1 and 2 gain about +0.02 over round 5, about 2 standard errors of the difference, and **+38–42%**
 over the base model. Unlike the GRPO checkpoints, they still beat the base model head to head. Round 2 is
-my preferred model: tied with round 1 on P, but best against the base model, at level 3, and on legality
-(the lowest random-move rate of all my post-trained models). Choosing the best of three on the same seeds
+my preferred model: tied with round 1 on P, but best against the base model and at level 3, with fewer
+random moves than round 5 (2.92% vs 3.40%). Choosing the best of three on the same seeds
 flatters it slightly. The conversion of won games in self-play did not clearly improve, so finishing games
 remains the main open problem.
 
